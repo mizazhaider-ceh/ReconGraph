@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/png" href="/assets/logo-mark.png" />
+<title>ReconGraph — Attack Surface Intelligence</title>
+<style>
+:root{
+  --bg:#0e1116; --bg-2:#141922; --bg-3:#1a2029; --panel:#11161e;
+  --line:#232b36; --line-2:#2c3643;
+  --txt:#e6edf3; --txt-2:#9aa7b4; --txt-3:#6b7785;
+  --accent:#36d1b7; --accent-2:#3b82f6; --brand:#ff4d6d;
+  --node:#2f81f7; --mid:#8b5cf6; --asset:#36d1b7;
+  --sev-crit:#f85149; --sev-high:#fb8500; --sev-med:#e3b341; --sev-low:#3fb950; --unknown:#6b7785;
+  --link:#3a4858; --radius:8px;
+}
+html[data-theme="light"]{
+  --bg:#f3f5f8; --bg-2:#fff; --bg-3:#eef1f5; --panel:#fff;
+  --line:#dde3ea; --line-2:#cdd6e0; --txt:#1a2029; --txt-2:#4a5663; --txt-3:#78838f; --link:#aebccb;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);color:var(--txt);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+/* sidebar */
+.side{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;font-weight:700;letter-spacing:.3px}
+.brand b{color:var(--brand)}
+.brand span{color:var(--txt-3);font-weight:500;font-size:12px}
+.nav-h{color:var(--txt-3);font-size:11px;text-transform:uppercase;letter-spacing:.8px;margin:14px 8px 4px}
+.nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;
+  color:var(--txt-2);text-decoration:none;cursor:pointer;font-size:13.5px}
+.nav a:hover{background:var(--bg-3);color:var(--txt)}
+.nav a.active{background:var(--bg-3);color:var(--txt);box-shadow:inset 2px 0 0 var(--accent)}
+.nav a .count{color:var(--txt-3);font-size:12px}
+.side-foot{margin-top:auto;color:var(--txt-3);font-size:11px;padding:10px 8px;border-top:1px solid var(--line)}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:15px;margin:0}
+.top .sub{color:var(--txt-2);font-size:12.5px;margin-top:2px}
+.top .spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--bg-3);border:1px solid var(--line);
+  border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--txt-2)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--sev-low)}
+.icon-btn{background:var(--bg-3);border:1px solid var(--line);color:var(--txt-2);width:32px;height:32px;
+  border-radius:7px;cursor:pointer;font-size:14px}
+select.proj{background:var(--bg-3);border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px 10px;font-size:13px}
+.content{padding:22px;overflow:auto;flex:1;position:relative}
+.view-title{font-size:19px;margin:0 0 4px}
+.view-desc{color:var(--txt-2);margin:0 0 18px;max-width:760px}
+.legend{display:flex;gap:18px;margin:0 0 18px;flex-wrap:wrap;color:var(--txt-2);font-size:12.5px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+/* cards / stats */
+.grid{display:grid;gap:14px}
+.stat-row{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.card .k{color:var(--txt-3);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.card .v{font-size:26px;font-weight:650;margin-top:6px}
+.card .v small{font-size:13px;color:var(--txt-2);font-weight:400}
+/* flow map */
+.flow-cols{display:grid;grid-template-columns:1fr 200px 1fr;gap:34px;position:relative}
+.flow-col h3{font-size:13px;color:var(--txt-2);margin:0 0 10px;font-weight:600}
+.flow-item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg-2);
+  border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin-bottom:8px;cursor:pointer;
+  font-size:13px;transition:border-color .12s,background .12s}
+.flow-item:hover,.flow-item.hot{border-color:var(--accent);background:var(--bg-3)}
+.flow-item.dim{opacity:.32}
+.flow-item .tag{font-size:11px;color:var(--txt-3)}
+.flow-item .num{min-width:22px;text-align:right;color:var(--txt-2);font-variant-numeric:tabular-nums}
+.flow-item .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flow-item .ltype{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:middle}
+svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.links path{fill:none;stroke:var(--link);stroke-opacity:.5}
+svg.links path.hot{stroke:var(--accent);stroke-opacity:.9}
+/* table */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--txt-3);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;
+  padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:var(--bg-2)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line-2);color:var(--txt-2)}
+.badge.t{text-transform:uppercase;letter-spacing:.4px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.conf{display:inline-flex;align-items:center;gap:7px}
+.conf .bar{width:54px;height:6px;border-radius:3px;background:var(--bg-3);overflow:hidden}
+.conf .bar>i{display:block;height:100%;background:var(--accent)}
+.scope-in{color:var(--sev-low)} .scope-out{color:var(--sev-crit)} .scope-unknown{color:var(--unknown)}
+.row-click{cursor:pointer}
+.toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.toolbar input,.toolbar select{background:var(--bg-2);border:1px solid var(--line);color:var(--txt);
+  border-radius:7px;padding:8px 11px;font-size:13px}
+.toolbar input{min-width:240px}
+/* detail panel */
+.detail{position:fixed;top:0;right:0;height:100vh;width:430px;background:var(--panel);border-left:1px solid var(--line);
+  box-shadow:-18px 0 40px rgba(0,0,0,.28);transform:translateX(100%);transition:transform .18s ease;
+  display:flex;flex-direction:column;z-index:30}
+.detail.open{transform:translateX(0)}
+.detail .dh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.detail .dh .et{color:var(--txt-3);font-size:12px}
+.detail .db{overflow:auto;padding:18px;flex:1}
+.detail h2{font-size:17px;margin:0 0 2px;word-break:break-all}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;margin:14px 0 2px;font-size:13px}
+.kv .k{color:var(--txt-3)}
+.kv .v{color:var(--txt);word-break:break-word}
+.sec{margin-top:20px}
+.sec h4{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--txt-3);margin:0 0 10px;
+  padding-bottom:6px;border-bottom:1px solid var(--line)}
+.ev,.rel{background:var(--bg-2);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin-bottom:8px;font-size:12.5px}
+.ev .hash{color:var(--txt-2)}
+.ok{color:var(--sev-low)} .warn{color:var(--sev-med)}
+.rel a{cursor:pointer;color:var(--accent);text-decoration:none}
+.empty{color:var(--txt-3);text-align:center;padding:40px;font-size:13px}
+.review-bar{display:flex;gap:8px;align-items:center;margin:12px 0 2px;flex-wrap:wrap}
+.rbtn{background:var(--bg-2);border:1px solid var(--line);color:var(--txt-2);border-radius:7px;
+  padding:6px 12px;font-size:12.5px;cursor:pointer}
+.rbtn:hover{border-color:var(--accent);color:var(--txt)}
+.rbtn.ok:hover{border-color:var(--sev-low);color:var(--sev-low)}
+.rbtn.bad:hover{border-color:var(--sev-crit);color:var(--sev-crit)}
+.rev-tag{font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--line-2);color:var(--txt-2)}
+.rev-tag.confirm{color:var(--sev-low);border-color:var(--sev-low)66}
+.rev-tag.reject{color:var(--sev-crit);border-color:var(--sev-crit)66}
+.rev-tag.flag{color:var(--sev-med);border-color:var(--sev-med)66}
+.ck{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12.5px}
+.ck:hover{background:var(--bg-2)}
+.ck-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.ck-t{flex:1}
+.ck-s{color:var(--txt-3);font-size:11.5px;text-transform:uppercase;letter-spacing:.3px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--bg-3);
+  border:1px solid var(--line-2);color:var(--txt);padding:10px 16px;border-radius:8px;font-size:13px;z-index:50}
+.toast.bad{border-color:var(--sev-high)66}
+.feed{position:fixed;bottom:16px;left:246px;width:340px;max-height:46vh;background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 18px 40px rgba(0,0,0,.3);
+  display:none;flex-direction:column;z-index:25}
+.feed.open{display:flex}
+.feed .dh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.feed-body{overflow:auto;padding:8px 12px}
+.fe{font-size:12px;padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.fe:last-child{border:0}
+.fe .fd{width:8px;height:8px;border-radius:50%;margin-top:4px;flex:none}
+.fe .ft{color:var(--txt-3);font-variant-numeric:tabular-nums}
+@keyframes pulse{0%{opacity:.4}50%{opacity:1}100%{opacity:.4}}
+.live .dot{animation:pulse 1.6s infinite}
+.loading{color:var(--txt-3)}
+code.inl{background:var(--bg-3);padding:1px 6px;border-radius:4px;font-size:12px}
+pre{background:var(--bg-2);border:1px solid var(--line);border-radius:7px;padding:12px;overflow:auto;font-size:12px}
+.gap-group{margin-bottom:16px}
+.gap-group .gt{font-size:13px;color:var(--txt);margin-bottom:6px;font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:var(--bg-2);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12px;color:var(--txt-2)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="/assets/logo-mark.png" alt="" style="width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(54,209,183,.3))"/> <div><b>Recon</b>Graph<br><span>Attack Surface Intelligence</span></div></div>
+    <div class="nav-h">Investigate</div>
+    <div class="nav" id="nav-main"></div>
+    <div class="nav-h">Authorization</div>
+    <div class="nav" id="nav-auth"></div>
+    <div class="side-foot" id="foot">loading…</div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div>
+        <h1 id="top-title">ReconGraph</h1>
+        <div class="sub" id="top-sub">Shared agent intelligence · evidence-driven</div>
+      </div>
+      <div class="spacer"></div>
+      <select class="proj" id="projsel" title="Project"></select>
+      <span class="pill" id="live-pill" title="Realtime feed"><span class="dot" id="live-dot" style="background:var(--txt-3)"></span> <span id="live-txt">offline</span></span>
+      <span class="pill"><span class="dot"></span> <span id="scope-pill">scope</span></span>
+      <button class="icon-btn" id="feedbtn" title="Activity feed">⚡</button>
+      <button class="icon-btn" id="themebtn" title="Toggle theme">☾</button>
+    </header>
+    <section class="content" id="content"><div class="loading">Loading…</div></section>
+  </main>
+</div>
+
+<aside class="feed" id="feed">
+  <div class="dh"><b>Live activity</b><button class="icon-btn" onclick="document.getElementById('feed').classList.remove('open')">✕</button></div>
+  <div id="feed-body" class="feed-body"><div class="empty">Waiting for graph events…</div></div>
+</aside>
+
+<aside class="detail" id="detail">
+  <div class="dh"><span class="et" id="d-et">Asset</span><button class="icon-btn" onclick="closeDetail()">✕</button></div>
+  <div class="db" id="d-body"></div>
+</aside>
+
+<script>
+const API = location.origin.startsWith("http") ? "" : "";
+let PROJECT = new URLSearchParams(location.search).get("project") || "demo";
+let VIEW = "overview";
+let SCHEMA = {node_types:[], relation_types:[]};
+
+const NODE_COLORS = {
+  domain:"#2f81f7", subdomain:"#58a6ff", ip:"#8b5cf6", service:"#a371f7", webapp:"#36d1b7",
+  endpoint:"#3fb950", api:"#2ea043", parameter:"#56d364", jsfile:"#e3b341", technology:"#db6d28",
+  certificate:"#79c0ff", repository:"#ff7b72", finding:"#f85149", agent:"#ff4d6d", task:"#9aa7b4"
+};
+const typeColor = t => NODE_COLORS[t] || "#6b7785";
+
+const NAV = [
+  ["overview","Overview","overview"],
+  ["explorer","Graph Explorer","explorer"],
+  ["priorities","Priorities","priorities"],
+  ["coverage","Test Coverage","coverage"],
+  ["worklist","Worklist","worklist"],
+  ["findings","Findings","findings"],
+  ["assets","Asset Intelligence","assets"],
+  ["changes","Change Intelligence","changes"],
+  ["agents","Agent Activity","agents"],
+  ["gaps","Knowledge Gaps","gaps"],
+];
+const NAV_AUTH = [
+  ["scope","Scope & Rules","scope"],
+  ["skills","Agent Skills","skills"],
+];
+
+const API_KEY = new URLSearchParams(location.search).get("key") || "";
+async function api(path){
+  const r = await fetch(API + path, {headers:{"Accept":"application/json"}});
+  if(!r.ok) throw new Error(path+" → "+r.status);
+  return r.json();
+}
+async function apiSend(path, body, method="POST"){
+  const h = {"Accept":"application/json","Content-Type":"application/json"};
+  if(API_KEY) h["X-API-Key"]=API_KEY;
+  const r = await fetch(API+path,{method,headers:h,body:JSON.stringify(body||{})});
+  if(!r.ok) throw new Error(path+" → "+r.status);
+  return r.json();
+}
+function pctBar(p,col){const v=Math.round((p||0)*100);col=col||(v>=80?"var(--sev-low)":v>=40?"var(--sev-med)":"var(--sev-high)");
+  return `<span class="conf"><span class="bar" style="width:70px"><i style="width:${v}%;background:${col}"></i></span>${v}%</span>`;}
+
+function el(html){const d=document.createElement("div");d.innerHTML=html.trim();return d.firstChild;}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function fmtTime(t){try{return new Date(t).toISOString().replace("T"," ").slice(0,19)+" UTC";}catch(e){return t;}}
+function confBar(c){const p=Math.round(c*100);return `<span class="conf"><span class="bar"><i style="width:${p}%"></i></span>${p}%</span>`;}
+function scopeTag(s){const m={in_scope:["scope-in","in scope"],out_of_scope:["scope-out","out of scope"],unknown:["scope-unknown","unknown"]};const x=m[s]||m.unknown;return `<span class="${x[0]}">${x[1]}</span>`;}
+
+/* ---------------- navigation ---------------- */
+function renderNav(){
+  const build = (list) => list.map(([id,label])=>`<a data-view="${id}" class="${VIEW===id?'active':''}">${label}<span class="count" id="nc-${id}"></span></a>`).join("");
+  document.getElementById("nav-main").innerHTML = build(NAV);
+  document.getElementById("nav-auth").innerHTML = build(NAV_AUTH);
+  document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>go(a.dataset.view));
+}
+function go(view){VIEW=view;renderNav();render();}
+
+/* ---------------- top bar ---------------- */
+async function loadProjects(){
+  // projects endpoint is implicit; use a small known set + current
+  const sel = document.getElementById("projsel");
+  const known = [PROJECT];
+  sel.innerHTML = known.map(p=>`<option ${p===PROJECT?'selected':''}>${esc(p)}</option>`).join("");
+  sel.onchange = ()=>{PROJECT=sel.value;boot();};
+}
+
+async function refreshTop(){
+  try{
+    const [stats, scope] = await Promise.all([api(`/api/${PROJECT}/stats`), api(`/api/${PROJECT}/scope`)]);
+    document.getElementById("top-title").textContent = PROJECT;
+    document.getElementById("top-sub").textContent =
+      `${stats.nodes_total} assets · ${stats.edges} relationships · ${Object.keys(stats.nodes_by_type).length} types`;
+    const inRules = scope.rules.filter(r=>r.permission==="in").length;
+    document.getElementById("scope-pill").textContent = inRules?`${inRules} scope rule(s)`:"no scope set";
+    document.getElementById("foot").innerHTML =
+      `Project <b>${esc(PROJECT)}</b><br>${stats.nodes_total} nodes · ${stats.edges} edges<br><span style="color:var(--txt-3)">Live from the graph API</span>`;
+    // nav counts
+    document.getElementById("nc-assets").textContent = stats.nodes_total;
+  }catch(e){ document.getElementById("foot").textContent = "API not reachable"; }
+}
+
+/* ---------------- views ---------------- */
+async function render(){
+  const c = document.getElementById("content");
+  c.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    if(VIEW==="overview") return renderOverview(c);
+    if(VIEW==="explorer") return renderExplorer(c);
+    if(VIEW==="priorities") return renderPriorities(c);
+    if(VIEW==="coverage") return renderCoverage(c);
+    if(VIEW==="worklist") return renderWorklist(c);
+    if(VIEW==="findings") return renderFindings(c);
+    if(VIEW==="assets") return renderAssets(c);
+    if(VIEW==="changes") return renderChanges(c);
+    if(VIEW==="agents") return renderAgents(c);
+    if(VIEW==="gaps") return renderGaps(c);
+    if(VIEW==="scope") return renderScope(c);
+    if(VIEW==="skills") return renderSkills(c);
+  }catch(e){ c.innerHTML = `<div class="empty">Error: ${esc(e.message)}</div>`; }
+}
+
+async function renderOverview(c){
+  const [stats, gaps] = await Promise.all([api(`/api/${PROJECT}/stats`), api(`/api/${PROJECT}/gaps`)]);
+  const byType = Object.entries(stats.nodes_by_type).sort((a,b)=>b[1]-a[1]);
+  c.innerHTML = `
+    <h2 class="view-title">Overview</h2>
+    <p class="view-desc">A living, shared model of the authorized target. Every node carries provenance, confidence and evidence; every agent reads and contributes to the same intelligence.</p>
+    <div class="grid stat-row" style="margin-bottom:18px">
+      <div class="card"><div class="k">Assets</div><div class="v">${stats.nodes_total}</div></div>
+      <div class="card"><div class="k">Relationships</div><div class="v">${stats.edges}</div></div>
+      <div class="card"><div class="k">Asset types</div><div class="v">${byType.length}</div></div>
+      <div class="card"><div class="k">Open gaps</div><div class="v">${gaps.unresolved_subdomains.length+gaps.endpoints_without_evidence.length+gaps.unknown_scope.length}</div></div>
+    </div>
+    <div class="card">
+      <div class="k" style="margin-bottom:12px">Assets by type</div>
+      ${byType.map(([t,n])=>{const max=byType[0][1]||1;return `
+        <div style="display:flex;align-items:center;gap:10px;margin:7px 0">
+          <span class="ltype" style="background:${typeColor(t)}"></span>
+          <span style="width:120px;color:var(--txt-2)">${t}</span>
+          <span class="bar" style="flex:1;height:8px;border-radius:4px;background:var(--bg-3);overflow:hidden"><i style="display:block;height:100%;width:${Math.round(n/max*100)}%;background:${typeColor(t)}"></i></span>
+          <span style="width:36px;text-align:right">${n}</span>
+        </div>`;}).join("") || '<div class="empty">No assets yet. Submit observations via the SDK, MCP or CLI.</div>'}
+    </div>`;
+}
+
+async function renderExplorer(c){
+  const g = await api(`/api/${PROJECT}/graph`);
+  const nodeById = {}; g.nodes.forEach(n=>nodeById[n.id]=n);
+  // three stages: source assets -> relation -> target assets
+  const sources = {}, relations = {}, targets = {};
+  g.edges.forEach(e=>{
+    sources[e.source_id]=(sources[e.source_id]||0)+1;
+    relations[e.relation]=(relations[e.relation]||0)+1;
+    targets[e.target_id]=(targets[e.target_id]||0)+1;
+  });
+  const srcList = Object.keys(sources).map(id=>({id,n:sources[id],node:nodeById[id]})).filter(x=>x.node).sort((a,b)=>b.n-a.n).slice(0,24);
+  const relList = Object.entries(relations).sort((a,b)=>b[1]-a[1]);
+  const tgtList = Object.keys(targets).map(id=>({id,n:targets[id],node:nodeById[id]})).filter(x=>x.node).sort((a,b)=>b.n-a.n).slice(0,24);
+
+  c.innerHTML = `
+    <h2 class="view-title">Graph Explorer</h2>
+    <p class="view-desc">From each source asset, through the relationship that connects it, to the target asset it reaches. Hover any box to trace its paths; click to open the asset's full intelligence.</p>
+    <div class="legend">
+      <span><i style="background:var(--node)"></i> source asset</span>
+      <span><i style="background:var(--mid)"></i> relationship</span>
+      <span><i style="background:var(--asset)"></i> target asset</span>
+    </div>
+    <div class="flow-cols" id="flow">
+      <svg class="links" id="svglinks"></svg>
+      <div class="flow-col"><h3>Sources (${srcList.length})</h3>${srcList.map(x=>flowBox("s",x.id,x.node.type,x.node.key,x.n)).join("")||'<div class="empty">—</div>'}</div>
+      <div class="flow-col"><h3>Relationships (${relList.length})</h3>${relList.map(([r,n])=>flowBox("r",r,"rel",r,n)).join("")||'<div class="empty">—</div>'}</div>
+      <div class="flow-col"><h3>Targets (${tgtList.length})</h3>${tgtList.map(x=>flowBox("t",x.id,x.node.type,x.node.key,x.n)).join("")||'<div class="empty">—</div>'}</div>
+    </div>`;
+  requestAnimationFrame(()=>drawLinks(g.edges, srcList, tgtList, nodeById));
+}
+function flowBox(stage,id,type,label,n){
+  const col = type==="rel" ? "var(--mid)" : typeColor(type);
+  return `<div class="flow-item" data-stage="${stage}" data-id="${esc(id)}" data-rel="${stage==='r'?esc(id):''}">
+    <span class="lbl"><span class="ltype" style="background:${col}"></span>${esc(label)}</span>
+    <span class="num">${n}</span></div>`;
+}
+function drawLinks(edges, srcList, tgtList, nodeById){
+  const flow = document.getElementById("flow"), svg = document.getElementById("svglinks");
+  if(!flow) return;
+  const box = flow.getBoundingClientRect();
+  const center = sel => {const e=flow.querySelector(sel); if(!e)return null; const r=e.getBoundingClientRect();
+    return {left:{x:r.left-box.left,y:r.top-box.top+r.height/2}, right:{x:r.right-box.left,y:r.top-box.top+r.height/2}};};
+  let paths="";
+  const seen=new Set();
+  edges.forEach(e=>{
+    const s=center(`[data-stage="s"][data-id="${cssq(e.source_id)}"]`);
+    const r=center(`[data-stage="r"][data-id="${cssq(e.relation)}"]`);
+    const t=center(`[data-stage="t"][data-id="${cssq(e.target_id)}"]`);
+    if(s&&r){const k="s"+e.source_id+e.relation;if(!seen.has(k)){seen.add(k);paths+=bez(s.right,r.left,e.source_id,e.relation,"s");}}
+    if(r&&t){const k="t"+e.relation+e.target_id;if(!seen.has(k)){seen.add(k);paths+=bez(r.right,t.left,e.relation,e.target_id,"t");}}
+  });
+  svg.innerHTML=paths;
+  flow.querySelectorAll(".flow-item").forEach(it=>{
+    it.onmouseenter=()=>hotTrace(it,true);
+    it.onmouseleave=()=>hotTrace(it,false);
+    it.onclick=()=>{const st=it.dataset.stage; if(st==="s"||st==="t") openAsset(it.dataset.id);};
+  });
+}
+function cssq(s){return String(s).replace(/["\\]/g,"\\$&");}
+function bez(a,b,ida,idb){
+  const mx=(a.x+b.x)/2;
+  return `<path d="M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}" data-a="${esc(ida)}" data-b="${esc(idb)}"></path>`;
+}
+function hotTrace(item,on){
+  const id=item.dataset.id;
+  document.querySelectorAll("#svglinks path").forEach(p=>{
+    if(p.dataset.a===id||p.dataset.b===id) p.classList.toggle("hot",on);
+  });
+  item.classList.toggle("hot",on);
+}
+
+const SEV_COLOR = {critical:"var(--sev-crit)",high:"var(--sev-high)",medium:"var(--sev-med)",low:"var(--sev-low)",info:"var(--txt-3)"};
+function scoreBadge(s){const col = s>=70?"var(--sev-crit)":s>=45?"var(--sev-high)":s>=20?"var(--sev-med)":"var(--txt-3)";
+  return `<span class="badge" style="color:${col};border-color:${col}55;font-variant-numeric:tabular-nums">${s}</span>`;}
+
+async function renderPriorities(c){
+  const pr = await api(`/api/${PROJECT}/priorities?limit=60`);
+  c.innerHTML = `
+    <h2 class="view-title">Priorities</h2>
+    <p class="view-desc">Where to look first. Assets ranked by attack-surface interest — auth & admin surface, IDOR/SSRF/redirect parameter patterns, exposed services, non-prod naming — restricted to in-scope assets. Click for the full playbook.</p>
+    <div class="legend"><span>score ≥70 critical surface</span><span>45–69 high</span><span>20–44 worth a look</span></div>
+    <div class="card" style="padding:0"><table><thead><tr><th>Score</th><th>Type</th><th>Asset</th><th>Why</th></tr></thead><tbody>
+    ${pr.map(n=>`<tr class="row-click" onclick="openAsset('${n.id}')">
+      <td>${scoreBadge(n.score)}</td>
+      <td><span class="badge t" style="color:${typeColor(n.type)};border-color:${typeColor(n.type)}44">${n.type}</span></td>
+      <td class="mono">${esc(n.key)}</td>
+      <td>${n.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join(" ")}</td></tr>`).join("")
+      ||'<tr><td colspan="4"><div class="empty">No scored in-scope assets yet. Set scope rules and ingest some recon output.</div></td></tr>'}
+    </tbody></table></div>`;
+}
+
+const CHECK_STATE_COLOR = {pending:"var(--txt-3)",tested:"var(--sev-low)",vulnerable:"var(--sev-crit)",not_applicable:"var(--txt-3)",skipped:"var(--sev-med)"};
+async function renderCoverage(c){
+  const sum = await api(`/api/${PROJECT}/coverage`);
+  c.innerHTML = `
+    <h2 class="view-title">Test Coverage</h2>
+    <p class="view-desc">Completeness, measured not asserted. Every in-scope asset has a required checklist; this is how much of it is actually done. An AI agent cannot report "finished" while assets here sit incomplete.</p>
+    <div class="grid stat-row" style="margin-bottom:18px">
+      <div class="card"><div class="k">Overall completeness</div><div class="v">${Math.round((sum.overall_pct||0)*100)}<small>%</small></div></div>
+      <div class="card"><div class="k">Checks done</div><div class="v">${sum.done_checks}<small> / ${sum.total_checks}</small></div></div>
+      <div class="card"><div class="k">Assets started</div><div class="v">${sum.assets_started}<small> / ${sum.assets}</small></div></div>
+    </div>
+    <div class="card" style="padding:0"><table><thead><tr><th>Type</th><th>Asset</th><th>Completeness</th><th>Checks</th></tr></thead><tbody>
+    ${sum.least_covered.map(a=>`<tr class="row-click" onclick="openAsset('${a.asset_id}')">
+      <td><span class="badge t" style="color:${typeColor(a.type)};border-color:${typeColor(a.type)}44">${a.type}</span></td>
+      <td class="mono">${esc(a.key)}</td><td>${pctBar(a.pct)}</td>
+      <td style="color:var(--txt-2)">${a.done} / ${a.applicable}</td></tr>`).join("")
+      ||'<tr><td colspan="4"><div class="empty">No testable in-scope assets yet.</div></td></tr>'}
+    </tbody></table></div>`;
+}
+
+async function renderWorklist(c){
+  const wl = await api(`/api/${PROJECT}/worklist?limit=200`);
+  c.innerHTML = `
+    <h2 class="view-title">Worklist</h2>
+    <p class="view-desc">Everything still untested, ranked by priority. If it is on this list, it has <b>not</b> been done. This is the anti-skip queue agents work top-down to completion.</p>
+    <div class="card" style="padding:0"><table><thead><tr><th>Priority</th><th>Check</th><th>Class</th><th>Asset</th></tr></thead><tbody>
+    ${wl.map(w=>`<tr class="row-click" onclick="openAsset('${w.asset_id}')">
+      <td>${scoreBadge(w.priority)}</td>
+      <td>${esc(w.title)}</td>
+      <td><span class="chip">${esc(w.class)}</span></td>
+      <td class="mono" style="color:var(--txt-2)">${esc(w.key)}</td></tr>`).join("")
+      ||'<tr><td colspan="4"><div class="empty">Worklist empty — every in-scope check has a recorded status. 🎯</div></td></tr>'}
+    </tbody></table></div>`;
+}
+
+async function renderFindings(c){
+  const f = await api(`/api/${PROJECT}/findings`);
+  c.innerHTML = `
+    <h2 class="view-title">Findings</h2>
+    <p class="view-desc">Reported security observations, evidence-backed, ordered by severity. Every finding traces to the evidence it rests on.</p>
+    <div class="card" style="padding:0"><table><thead><tr><th>Severity</th><th>Finding</th><th>Target</th><th>Confidence</th></tr></thead><tbody>
+    ${f.map(n=>{const sev=(n.attributes||{}).severity||"info";return `<tr class="row-click" onclick="openAsset('${n.id}')">
+      <td><span class="badge t" style="color:${SEV_COLOR[sev]};border-color:${SEV_COLOR[sev]}55">${sev}</span></td>
+      <td>${esc((n.attributes||{}).title||n.key)}</td>
+      <td class="mono" style="color:var(--txt-2)">${esc((n.attributes||{}).target||"")}</td>
+      <td>${confBar(n.confidence)}</td></tr>`;}).join("")
+      ||'<tr><td colspan="4"><div class="empty">No findings yet.</div></td></tr>'}
+    </tbody></table></div>`;
+}
+
+async function renderAssets(c){
+  const list = await api(`/api/${PROJECT}/assets?limit=300`);
+  c.innerHTML = `
+    <h2 class="view-title">Asset Intelligence</h2>
+    <p class="view-desc">Searchable inventory of every discovered authorized asset, with confidence, scope status and provenance. Click a row for its full history and evidence.</p>
+    <div class="toolbar">
+      <input id="q" placeholder="Search key or label…" />
+      <select id="ftype"><option value="">All types</option>${SCHEMA.node_types.map(t=>`<option>${t}</option>`).join("")}</select>
+      <select id="fscope"><option value="">Any scope</option><option value="in_scope">In scope</option><option value="out_of_scope">Out of scope</option><option value="unknown">Unknown</option></select>
+    </div>
+    <div class="card" style="padding:0"><table><thead><tr>
+      <th>Type</th><th>Asset</th><th>Confidence</th><th>Scope</th><th>Obs</th><th>Last seen</th></tr></thead>
+      <tbody id="arows"></tbody></table></div>`;
+  const draw = (rows)=>{document.getElementById("arows").innerHTML = rows.length?rows.map(n=>`
+    <tr class="row-click" onclick="openAsset('${n.id}')">
+      <td><span class="badge t" style="color:${typeColor(n.type)};border-color:${typeColor(n.type)}44">${n.type}</span></td>
+      <td class="mono">${esc(n.key)} ${n.is_hypothesis?'<span class="warn" title="unverified hypothesis">◐</span>':''}${n.is_stale?'<span class="chip" style="margin-left:6px">stale</span>':''}</td>
+      <td>${confBar(n.confidence)}</td>
+      <td>${scopeTag(n.scope_status)}</td>
+      <td>${n.observation_count}</td>
+      <td class="mono" style="color:var(--txt-3)">${fmtTime(n.last_seen)}</td>
+    </tr>`).join(""):'<tr><td colspan="6"><div class="empty">No assets match.</div></td></tr>';};
+  draw(list);
+  const apply=()=>{const q=document.getElementById("q").value.toLowerCase();const t=document.getElementById("ftype").value;const s=document.getElementById("fscope").value;
+    draw(list.filter(n=>(!t||n.type===t)&&(!s||n.scope_status===s)&&(!q||n.key.toLowerCase().includes(q)||(n.label||"").toLowerCase().includes(q))));};
+  document.getElementById("q").oninput=apply;document.getElementById("ftype").onchange=apply;document.getElementById("fscope").onchange=apply;
+}
+
+async function renderChanges(c){
+  const since = new Date(Date.now()-7*864e5).toISOString();
+  const ch = await api(`/api/${PROJECT}/changes?since=${encodeURIComponent(since)}`);
+  const row = n => `<tr class="row-click" onclick="openAsset('${n.id}')"><td><span class="badge t" style="color:${typeColor(n.type)};border-color:${typeColor(n.type)}44">${n.type}</span></td><td class="mono">${esc(n.key)}</td><td>${confBar(n.confidence)}</td><td class="mono" style="color:var(--txt-3)">${fmtTime(n.last_seen)}</td></tr>`;
+  c.innerHTML = `
+    <h2 class="view-title">Change Intelligence</h2>
+    <p class="view-desc">New and updated assets over the last 7 days, so agents see what changed without rebuilding their understanding.</p>
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:18px">
+      <div class="card" style="padding:0"><div style="padding:12px 16px;color:var(--txt-2);border-bottom:1px solid var(--line)">New (${ch.new.length})</div><table><tbody>${ch.new.map(row).join("")||'<tr><td class="empty">none</td></tr>'}</tbody></table></div>
+      <div class="card" style="padding:0"><div style="padding:12px 16px;color:var(--txt-2);border-bottom:1px solid var(--line)">Updated (${ch.updated.length})</div><table><tbody>${ch.updated.map(row).join("")||'<tr><td class="empty">none</td></tr>'}</tbody></table></div>
+    </div>`;
+}
+
+async function renderAgents(c){
+  const log = await api(`/api/${PROJECT}/audit?limit=200`);
+  c.innerHTML = `
+    <h2 class="view-title">Agent Activity</h2>
+    <p class="view-desc">Which agents are reading, discovering and updating intelligence — the full audit trail of graph mutations.</p>
+    <div class="card" style="padding:0"><table><thead><tr><th>Time</th><th>Agent</th><th>Action</th><th>Target</th></tr></thead><tbody>
+    ${log.map(a=>`<tr><td class="mono" style="color:var(--txt-3)">${fmtTime(a.created_at)}</td><td><span class="badge" style="border-color:var(--brand)55;color:var(--brand)">${esc(a.agent)}</span></td><td class="mono">${esc(a.action)}</td><td class="mono" style="color:var(--txt-2)">${esc(a.target)}</td></tr>`).join("")||'<tr><td colspan="4"><div class="empty">No activity yet.</div></td></tr>'}
+    </tbody></table></div>`;
+}
+
+async function renderGaps(c){
+  const g = await api(`/api/${PROJECT}/gaps`);
+  const group = (title,arr,hint)=>`<div class="gap-group"><div class="gt">${title} <span style="color:var(--txt-3)">(${arr.length})</span></div>${arr.length?`<div class="chips">${arr.slice(0,60).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}</div>`:`<div style="color:var(--txt-3);font-size:12.5px">${hint}</div>`}</div>`;
+  c.innerHTML = `
+    <h2 class="view-title">Knowledge Gaps</h2>
+    <p class="view-desc">Missing information, unresolved relationships and stale data — what still needs authorized investigation.</p>
+    <div class="card">
+      ${group("Subdomains not resolved to an IP",g.unresolved_subdomains,"all resolved")}
+      ${group("Web apps with no technology mapped",g.apps_without_technology,"all enriched")}
+      ${group("Endpoints without evidence",g.endpoints_without_evidence,"all evidenced")}
+      ${group("⚠ Findings claimed without evidence (possible hallucination)",g.claimed_without_evidence||[],"every finding is evidence-backed")}
+      ${group("Unverified hypotheses",g.unverified_hypotheses,"nothing speculative")}
+      ${group("Stale observations",g.stale_observations,"all fresh")}
+      ${group("Assets with unknown scope",g.unknown_scope,"all adjudicated")}
+    </div>`;
+}
+
+async function renderScope(c){
+  const s = await api(`/api/${PROJECT}/scope`);
+  c.innerHTML = `
+    <h2 class="view-title">Scope & Authorization</h2>
+    <p class="view-desc">Authorization boundaries. Agents can read these and submit discoveries, but can <b>never</b> expand scope — discovering an asset does not authorize testing it.</p>
+    <div class="card" style="padding:0"><table><thead><tr><th>Pattern</th><th>Permission</th><th>Methods</th><th>Rate budget</th><th>Notes</th></tr></thead><tbody>
+    ${s.rules.map(r=>`<tr><td class="mono">${esc(r.pattern)}</td><td>${r.permission==="in"?'<span class="scope-in">in scope</span>':'<span class="scope-out">excluded</span>'}</td><td>${(r.methods||[]).map(m=>`<span class="chip">${esc(m)}</span>`).join(" ")||'<span style="color:var(--txt-3)">—</span>'}</td><td>${r.rate_budget?r.rate_budget+"/min":'<span style="color:var(--txt-3)">—</span>'}</td><td style="color:var(--txt-2)">${esc(r.notes)}</td></tr>`).join("")||'<tr><td colspan="5"><div class="empty">No scope rules. An operator must define authorization before testing.</div></td></tr>'}
+    </tbody></table></div>`;
+}
+
+async function renderSkills(c){
+  const list = await api(`/api/skills`);
+  c.innerHTML = `
+    <h2 class="view-title">Agent Skills</h2>
+    <p class="view-desc">Reusable, framework-agnostic instructions any AI agent can discover and load — including the standing rule to update the graph on every discovery.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+    ${list.map(s=>`<div class="card"><div style="display:flex;justify-content:space-between"><b>${esc(s.name)}</b><span class="badge">v${esc(s.version)}</span></div><p style="color:var(--txt-2);font-size:13px;margin:8px 0 0">${esc(s.description)}</p></div>`).join("")}
+    </div>`;
+}
+
+/* ---------------- detail panel ---------------- */
+async function openAsset(id){
+  const d = document.getElementById("detail"), body = document.getElementById("d-body");
+  d.classList.add("open"); body.innerHTML = '<div class="loading">Loading…</div>';
+  try{
+    const [n, neigh, ev, hist, cov] = await Promise.all([
+      api(`/api/${PROJECT}/assets/${id}`), api(`/api/${PROJECT}/assets/${id}/neighbors`),
+      api(`/api/${PROJECT}/assets/${id}/evidence`), api(`/api/${PROJECT}/assets/${id}/history`),
+      api(`/api/${PROJECT}/assets/${id}/coverage`).catch(()=>({checklist:[],applicable:0}))]);
+    window._asset = n;
+    document.getElementById("d-et").textContent = n.type.toUpperCase()+" · "+n.scope_status;
+    const attrs = Object.entries(n.attributes||{}).filter(([k])=>!k.startsWith("_"));
+    const rels = neigh.edges.map(e=>{
+      const other = e.source_id===id ? e.target_id : e.source_id;
+      const dir = e.source_id===id ? "→" : "←";
+      const on = neigh.nodes[other];
+      return `<div class="rel"><span style="color:var(--txt-3)">${esc(e.relation)}</span> ${dir}
+        <a onclick="openAsset('${other}')">${on?esc(on.type+":"+on.key):esc(other)}</a>
+        <span style="float:right;color:var(--txt-3)">${confBar(e.confidence)}</span></div>`;}).join("");
+    const rev = n.review;
+    body.innerHTML = `
+      <h2>${esc(n.label||n.key)}</h2>
+      <div class="review-bar">
+        <button class="rbtn ok" onclick="reviewAsset('${id}','confirm')">✓ Confirm</button>
+        <button class="rbtn bad" onclick="reviewAsset('${id}','reject')">✕ Reject</button>
+        <button class="rbtn" onclick="reviewAsset('${id}','flag')">⚑ Flag</button>
+        ${rev?`<span class="rev-tag ${rev.verdict}">${esc(rev.verdict)} · ${esc(rev.by)}</span>`:""}
+      </div>
+      <div class="kv">
+        <div class="k">Type</div><div class="v"><span class="badge t" style="color:${typeColor(n.type)}">${n.type}</span></div>
+        <div class="k">Identity key</div><div class="v mono">${esc(n.key)}</div>
+        <div class="k">Confidence</div><div class="v">${confBar(n.confidence)} ${n.is_hypothesis?'<span class="warn">· hypothesis</span>':'<span class="ok">· established</span>'}</div>
+        <div class="k">Scope</div><div class="v">${scopeTag(n.scope_status)}</div>
+        <div class="k">Observations</div><div class="v">${n.observation_count}</div>
+        <div class="k">Evidence</div><div class="v">${n.evidence_count||ev.length}</div>
+        <div class="k">First seen</div><div class="v mono">${fmtTime(n.first_seen)}</div>
+        <div class="k">Last seen</div><div class="v mono">${fmtTime(n.last_seen)} ${n.is_stale?'<span class="warn">stale</span>':'<span class="ok">fresh</span>'}</div>
+      </div>
+      ${n.signal&&n.signal.score>0?`<div class="sec"><h4>Attack surface · score ${n.signal.score}</h4>
+        <div style="margin-bottom:8px">${n.signal.tags.map(t=>`<span class="chip">${esc(t)}</span>`).join(" ")}</div>
+        ${(n.playbook||[]).length?`<div style="color:var(--txt-3);font-size:11.5px;margin-bottom:6px">Suggested next authorized checks</div>${n.playbook.map(h=>`<div class="rel"><span style="color:var(--accent)">${esc(h.tag)}</span> · ${esc(h.check)}</div>`).join("")}`:""}
+        </div>`:""}
+      ${(cov.checklist||[]).length?`<div class="sec"><h4>Test coverage · ${cov.done}/${cov.applicable} (${Math.round((cov.completeness||0)*100)}%)</h4>
+        ${cov.checklist.map(ck=>`<div class="ck" onclick="markCheck('${id}','${ck.check}')" title="click to mark tested">
+          <span class="ck-dot" style="background:${CHECK_STATE_COLOR[ck.status]||'var(--txt-3)'}"></span>
+          <span class="ck-t">${esc(ck.title)}</span>
+          <span class="ck-s">${esc(ck.status)}${ck.grounded?' ✓':''}</span></div>`).join("")}
+        </div>`:""}
+      ${attrs.length?`<div class="sec"><h4>Attributes</h4><div class="kv">${attrs.map(([k,v])=>`<div class="k">${esc(k)}</div><div class="v mono">${esc(typeof v==="object"?JSON.stringify(v):v)}</div>`).join("")}</div></div>`:""}
+      <div class="sec"><h4>Evidence (${ev.length})</h4>${ev.map(e=>`<div class="ev"><b>${esc(e.kind)}</b> <span style="color:var(--txt-3)">· ${esc(e.agent)}</span>${e.uri?`<br><span class="mono" style="color:var(--txt-2)">${esc(e.uri)}</span>`:""}${e.sha256?`<br><span class="hash mono">sha256 ${esc(e.sha256.slice(0,32))}…</span>`:""}</div>`).join("")||'<div style="color:var(--txt-3);font-size:12.5px">No evidence yet — this claim rests on observation alone.</div>'}</div>
+      <div class="sec"><h4>Relationships (${neigh.edges.length})</h4>${rels||'<div style="color:var(--txt-3);font-size:12.5px">No relationships recorded.</div>'}</div>
+      <div class="sec"><h4>Observation history (${hist.length})</h4>${hist.map(h=>`<div class="rel"><span style="color:var(--txt-3)">${fmtTime(h.created_at)}</span> · <span class="badge" style="border-color:var(--brand)55;color:var(--brand)">${esc(h.agent)}</span> ${h.tool?`<span class="chip">${esc(h.tool)}</span>`:""} <span style="float:right">${confBar(h.confidence)}</span>${h.note?`<br><span class="warn" style="font-size:12px">${esc(h.note)}</span>`:""}</div>`).join("")||'<div style="color:var(--txt-3);font-size:12.5px">—</div>'}</div>`;
+  }catch(e){ body.innerHTML = `<div class="empty">Could not load asset: ${esc(e.message)}</div>`; }
+}
+function closeDetail(){document.getElementById("detail").classList.remove("open");}
+async function reviewAsset(id, verdict){
+  try{ await apiSend(`/api/${PROJECT}/assets/${id}/review`, {verdict, reviewer:"analyst"});
+       openAsset(id); refreshTop(); }
+  catch(e){ toast("Review needs write access"+(API_KEY?"":" — add ?key=…"), true); }
+}
+async function markCheck(id, check){
+  const status = prompt(`Status for "${check}" (tested|vulnerable|not_applicable|skipped):`, "tested");
+  if(!status) return;
+  const note = prompt("Evidence / note (required to count as grounded):", "")||"";
+  try{ await apiSend(`/api/${PROJECT}/assets/${id}/checks`, {check, status, note, agent:"analyst"});
+       openAsset(id); }
+  catch(e){ toast("Recording a check needs write access", true); }
+}
+function toast(msg,bad){const t=document.createElement("div");t.className="toast"+(bad?" bad":"");t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2600);}
+
+/* ---------------- theme ---------------- */
+document.getElementById("themebtn").onclick=()=>{
+  const h=document.documentElement; const t=h.dataset.theme==="dark"?"light":"dark";
+  h.dataset.theme=t; document.getElementById("themebtn").textContent=t==="dark"?"☾":"☀";
+  if(VIEW==="explorer") render();
+};
+window.addEventListener("resize",()=>{if(VIEW==="explorer")render();});
+
+/* ---------------- realtime ---------------- */
+let WS=null, feedEvents=[];
+document.getElementById("feedbtn").onclick=()=>document.getElementById("feed").classList.toggle("open");
+function connectWS(){
+  if(WS){try{WS.close();}catch(e){}}
+  const proto = location.protocol==="https:"?"wss":"ws";
+  WS = new WebSocket(`${proto}://${location.host}/ws/${PROJECT}`);
+  const dot=document.getElementById("live-dot"), txt=document.getElementById("live-txt"), pill=document.getElementById("live-pill");
+  WS.onopen=()=>{dot.style.background="var(--sev-low)";txt.textContent="live";pill.classList.add("live");};
+  WS.onclose=()=>{dot.style.background="var(--txt-3)";txt.textContent="offline";pill.classList.remove("live");setTimeout(()=>{if(VIEW!=null)connectWS();},3000);};
+  WS.onmessage=(m)=>{try{onEvent(JSON.parse(m.data));}catch(e){}};
+}
+let feedDirty=false;
+function onEvent(evt){
+  feedEvents.unshift(evt); feedEvents=feedEvents.slice(0,80);
+  const col = evt.event&&evt.event.startsWith("edge")?"var(--mid)":(evt.scope_status==="in_scope"?"var(--sev-low)":"var(--node)");
+  const label = evt.event&&evt.event.startsWith("edge")
+      ? `${esc(evt.agent)} linked <span style="color:var(--mid)">${esc(evt.relation||"")}</span>`
+      : `${esc(evt.agent)} ${esc((evt.event||"").replace("node.",""))} <span class="mono">${esc(evt.type||"")}:${esc(evt.key||"")}</span>`;
+  const body=document.getElementById("feed-body");
+  if(feedEvents.length===1) body.innerHTML="";
+  body.insertAdjacentHTML("afterbegin",
+    `<div class="fe"><span class="fd" style="background:${col}"></span><div><div>${label}</div><div class="ft">${fmtTime(evt.ts)}</div></div></div>`);
+  // light-touch refresh of the current view's counts
+  if(!feedDirty){feedDirty=true;setTimeout(()=>{feedDirty=false;refreshTop();if(["overview","agents","priorities","findings","changes"].includes(VIEW))render();},1200);}
+}
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  try{ SCHEMA = await api(`/api/schema`); }catch(e){}
+  await loadProjects(); renderNav(); await refreshTop(); render(); connectWS();
+}
+boot();
+</script>
+</body>
+</html>

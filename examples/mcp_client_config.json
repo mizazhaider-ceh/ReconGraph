@@ -1,0 +1,13 @@
+{
+  "_comment": "Register ReconGraph as an MCP server for any compatible AI agent (Claude Code, etc). Drop this into your MCP client config and the agent gets the graph.* tools: get_scope, get_context, search, get_asset, neighbors, submit_observation, link, link_evidence, get_evidence, get_history, get_changes, get_gaps, find_duplicates, stats.",
+  "mcpServers": {
+    "recongraph": {
+      "command": "recongraph",
+      "args": ["mcp"],
+      "env": {
+        "RECONGRAPH_PROJECT": "demo",
+        "RECONGRAPH_DATABASE_URL": "sqlite:///./recongraph.db"
+      }
+    }
+  }
+}

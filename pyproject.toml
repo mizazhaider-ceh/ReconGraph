@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "recongraph"
+version = "0.1.0"
+description = "AI-native attack-surface intelligence, knowledge & coordination platform for security research agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "ReconGraph" }]
+keywords = ["security", "recon", "knowledge-graph", "ai-agents", "mcp", "bug-bounty"]
+
+dependencies = [
+    "sqlalchemy>=2.0",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.110", "uvicorn[standard]>=0.29"]
+postgres = ["psycopg[binary]>=3.1"]
+mcp = ["mcp>=1.2"]
+cli = ["typer>=0.12", "rich>=13.7"]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "httpx>=0.27",
+    "ruff>=0.4",
+]
+all = [
+    "fastapi>=0.110", "uvicorn[standard]>=0.29",
+    "psycopg[binary]>=3.1",
+    "mcp>=1.2",
+    "typer>=0.12", "rich>=13.7",
+]
+
+[project.scripts]
+recongraph = "recongraph.cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/recongraph"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
